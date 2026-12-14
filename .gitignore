@@ -7,3 +7,7 @@ out
 next-env.d.ts
 .vercel
 .DS_Store
+ios/.build/
+ios/.swiftpm/
+ios/xtool/
+ios/*.ipa

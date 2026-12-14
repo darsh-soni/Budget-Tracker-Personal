@@ -4,7 +4,12 @@ A mobile-first budget tracker built as a Progressive Web App that feels native o
 logged automatically through an iOS Shortcuts automation, organized by card and category, and checked against
 monthly budgets with push alerts.
 
-> **Two ways to run it.** `site/` is a no-build static version for **GitHub Pages + Supabase** (see [docs/GITHUB-PAGES.md](docs/GITHUB-PAGES.md)). The rest of this README covers the full Next.js version for Vercel.
+> **Ways to run it.**
+> - **Native iOS app:** `ios/` (SwiftUI, built with xtool on Linux/WSL), see [ios/README.md](ios/README.md).
+> - **Web app:** `site/`, a no-build static version for **GitHub Pages + Supabase**, see [docs/GITHUB-PAGES.md](docs/GITHUB-PAGES.md).
+> - **Bank alert emails:** `integrations/gmail/` captures purchases Apple Pay misses, see [integrations/gmail/README.md](integrations/gmail/README.md).
+>
+> The rest of this README covers the original Next.js version for Vercel.
 
 **Stack:** Next.js 15 (App Router, TypeScript) · Supabase (Postgres, Auth, RLS) · Web Push (VAPID) · WebAuthn passkeys · Vercel
 

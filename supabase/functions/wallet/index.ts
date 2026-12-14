@@ -2,7 +2,8 @@
 //
 //   POST https://<project>.supabase.co/functions/v1/wallet
 //   Header  X-Api-Key: <the user's key from Settings → Connect Apple Wallet>
-//   Body    { "amount": "$6.45", "merchant": "Starbucks", "card": "Amex Cobalt", "timestamp"?: ISO, "note"?: "", "test"?: true }
+//   Body    { "amount": "$6.45", "merchant": "Starbucks", "card": "Amex Cobalt", "timestamp"?: ISO, "note"?: "", "test"?: true,
+//             "source"?: "email" (sent by the Gmail script; skips purchases already logged) }
 //
 // Deploy with JWT verification OFF (the Shortcut authenticates with X-Api-Key, not a Supabase login):
 //   supabase functions deploy wallet --no-verify-jwt
@@ -123,13 +124,43 @@ Deno.serve(async (req) => {
     return json({ ok: true, test: true, message: 'Key accepted. Nothing was saved.', parsed: { amount_cents: cents, merchant, card: rawCard, card_matched: !!cardId, category_id: categoryId, occurred_at: occurredAt.toISOString() } });
   }
 
+  const source = body.source === 'email' ? 'email' : 'wallet';
+  const DAY = 86_400_000;
+  const near = (days: number) => [new Date(+occurredAt - days * DAY).toISOString(), new Date(+occurredAt + days * DAY).toISOString()];
+
+  if (source === 'email') {
+    // A bank alert for a purchase already logged from Apple Pay or by hand is skipped.
+    // (Other email rows don't count: two alerts are two purchases. The script labels each email so it's sent once.)
+    const [from, to] = near(2);
+    let q = db.from('transactions').select('id,source').eq('user_id', user.id).neq('source', 'email').eq('amount_cents', cents).gte('occurred_at', from).lte('occurred_at', to).limit(1);
+    if (cardId) q = q.or(`card_id.eq.${cardId},card_id.is.null`);
+    const { data: existing } = await q;
+    if (existing && existing.length) return json({ ok: false, duplicate: true, id: existing[0].id, error: 'Already logged' }, 409);
+  } else {
+    // An Apple Pay tap that matches an earlier email alert upgrades that row with the real merchant name.
+    const [from, to] = near(2);
+    let q = db.from('transactions').select('id,category_id').eq('user_id', user.id).eq('source', 'email').eq('amount_cents', cents).gte('occurred_at', from).lte('occurred_at', to).limit(1);
+    if (cardId) q = q.or(`card_id.eq.${cardId},card_id.is.null`);
+    const { data: emailRow } = await q;
+    if (emailRow && emailRow.length) {
+      await db.from('transactions').update({ merchant, merchant_key: key, card_id: cardId, raw_card: rawCard, category_id: categoryId, source: 'wallet' }).eq('id', emailRow[0].id);
+      await db.from('users').update({ last_wallet_at: new Date().toISOString() }).eq('id', user.id);
+      return json({ ok: true, id: emailRow[0].id, merged: true, card_matched: !!cardId }, 200);
+    }
+  }
+
   const { data, error } = await db.rpc('insert_transaction_dedupe', {
     p_user_id: user.id, p_amount_cents: cents, p_currency: user.currency, p_merchant: merchant, p_merchant_key: key,
     p_card_id: cardId, p_raw_card: rawCard, p_category_id: categoryId, p_occurred_at: occurredAt.toISOString(),
-    p_note: clean(body.note, 500), p_source: 'wallet', p_window_seconds: 60,
+    p_note: clean(body.note, 500), p_source: source, p_window_seconds: 60,
   });
-  if (error) { console.error(error); return json({ error: 'Could not save transaction' }, 500); }
+  if (error) {
+    console.error(error);
+    const hint = /source_check/.test(error.message) ? ' Run supabase/migrations/0002_email_source.sql.' : '';
+    return json({ error: 'Could not save transaction.' + hint }, 500);
+  }
   if (data.duplicate) return json({ ok: false, duplicate: true, id: data.id, error: 'Duplicate transaction ignored' }, 409);
+  if (source === 'email') return json({ ok: true, id: data.id, card_matched: !!cardId }, 201);
 
   await db.from('users').update({ last_wallet_at: new Date().toISOString() }).eq('id', user.id);
   return json({ ok: true, id: data.id, card_matched: !!cardId }, 201);

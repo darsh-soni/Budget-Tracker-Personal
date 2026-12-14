@@ -329,7 +329,7 @@ function txRows(list, { showCard = true } = {}) {
   return list.map((t) => {
     const c = catById(t.cat), card = cardById(t.card), q = queue().some((x) => x.id === t.id);
     const first = showCard ? (card ? card.name : t.raw ? `${t.raw} · not linked` : 'No card') : (c?.name || 'Uncategorized');
-    return `<button class="row" data-act="edit" data-v="${esc(t.id)}"><span class="txi" style="background:${esc(catColor(c))}">${catGlyph(c)}</span><span class="main"><div class="title ell">${esc(t.merchant)}</div><div class="subtitle ell">${esc(first)} · ${esc(timeLabel(t.at))}${q ? ' · <span class="pending">Waiting to sync</span>' : ''}</div></span><span class="tx-amt ${t.cents < 0 ? 'refund' : ''}">${esc(money(t.cents, { sign: t.cents < 0 }))}${t.src === 'wallet' ? '<small>Apple Pay</small>' : ''}</span></button>`;
+    return `<button class="row" data-act="edit" data-v="${esc(t.id)}"><span class="txi" style="background:${esc(catColor(c))}">${catGlyph(c)}</span><span class="main"><div class="title ell">${esc(t.merchant)}</div><div class="subtitle ell">${esc(first)} · ${esc(timeLabel(t.at))}${q ? ' · <span class="pending">Waiting to sync</span>' : ''}</div></span><span class="tx-amt ${t.cents < 0 ? 'refund' : ''}">${esc(money(t.cents, { sign: t.cents < 0 }))}${t.src === 'wallet' ? '<small>Apple Pay</small>' : t.src === 'email' ? '<small>Bank alert</small>' : ''}</span></button>`;
   }).join('');
 }
 function txList(list, opts = {}) {
@@ -713,7 +713,7 @@ const SHEETS = {
       <div class="detail-hero"><span class="txi" id="ehico" style="background:${esc(catColor(c))}">${catGlyph(c, 30)}</span>
         <div class="amt-edit"><span class="cur">${esc(currencySymbol())}</span><input class="big-input" id="eamt" inputmode="decimal" aria-label="Amount" value="${esc(decimal(t.cents))}" size="${decimal(t.cents).length}"></div>
         <input class="mid-input" id="emerch" aria-label="Merchant" value="${esc(t.merchant)}">
-        <div class="when">${t.src === 'wallet' ? 'Apple Pay' : t.src === 'import' ? 'Imported' : 'Added by you'}${t.raw && !t.card ? ` · Wallet card “${esc(t.raw)}”` : ''}</div></div>
+        <div class="when">${t.src === 'wallet' ? 'Apple Pay' : t.src === 'email' ? 'From a bank alert email' : t.src === 'import' ? 'Imported' : 'Added by you'}${t.raw && !t.card ? ` · Wallet card “${esc(t.raw)}”` : ''}</div></div>
       <div class="group"><label class="field"><span>Date</span><input id="ewhen" type="datetime-local" class="r" value="${localInput(t.at)}"></label><label class="field"><span>Note</span><input id="enote" class="r" value="${esc(t.note || '')}" placeholder="None" maxlength="500"></label></div>
       <p class="foot">Use a negative amount for a refund.</p>
       <div class="form-h" style="margin-top:18px">Category</div>${catPicker(s.cat)}
